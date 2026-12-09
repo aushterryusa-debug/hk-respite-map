@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="zh-HK">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>香港殘疾人士暫託及緊急住宿空置名額地圖</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Header -->
+    <header class="top-header">
+      <div class="header-left">
+        <div class="title-row">
+          <h1 class="app-title">香港殘疾人士暫託及緊急住宿空置名額地圖</h1>
+          <span class="scope-pill">殘疾人士服務</span>
+        </div>
+        <div class="meta-row">
+          <span id="data-updated-label" class="meta-text">資料更新：—</span>
+          <span class="meta-sep">·</span>
+          <a class="official-link" href="https://www.ves.swd.gov.hk/tc" target="_blank" rel="noopener noreferrer">
+            社署 VES 原網核實 ↗
+          </a>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button type="button" id="btn-font-toggle" class="hdr-btn" aria-pressed="false" title="切換標準／特大字體">
+          字體：標準
+        </button>
+        <button type="button" id="btn-bookmarks-toggle" class="hdr-btn" aria-pressed="false" title="只看已收藏單位">
+          已收藏 (<span id="bookmark-count">0</span>)
+        </button>
+        <button type="button" id="btn-guide-open" class="hdr-btn hdr-btn-primary">
+          申請須知
+        </button>
+      </div>
+    </header>
+
+    <!-- Automatic Stale-Data Warning Banner (shown only if today > DATA.t) -->
+    <div id="stale-banner" class="stale-banner" role="alert" hidden>
+      <div class="stale-banner-inner">
+        <span class="stale-icon" aria-hidden="true">⚠</span>
+        <span id="stale-banner-text">注意：此頁面顯示的是歷史快照資料，可能與最新實時名額有差異。</span>
+        <a class="stale-link" href="https://www.ves.swd.gov.hk/tc" target="_blank" rel="noopener noreferrer">前往社署原網查詢最新名額 ↗</a>
+        <button type="button" id="btn-stale-dismiss" class="stale-close" aria-label="關閉提醒">×</button>
+      </div>
+    </div>
+
+    <!-- Date Selector Strip (7-day switcher) -->
+    <section class="date-bar" aria-label="查詢日期選擇">
+      <span class="date-bar-label">查詢日期：</span>
+      <div id="date-pills" class="date-pills" role="tablist" aria-label="未來七日日期"></div>
+    </section>
+
+    <!-- Mobile View Switcher (visible < 900px) -->
+    <div class="mobile-view-bar" role="tablist" aria-label="顯示模式切換">
+      <button type="button" id="tab-mobile-map" class="mobile-tab active" role="tab" aria-selected="true">
+        地圖模式
+      </button>
+      <button type="button" id="tab-mobile-list" class="mobile-tab" role="tab" aria-selected="false">
+        單位列表 (<span id="mobile-list-count">0</span>)
+      </button>
+    </div>
+
+    <!-- Main Split Workspace -->
+    <main class="workspace" id="workspace">
+      <!-- Left Sidebar: Filters, KPI, Scrollable Unit Cards -->
+      <aside class="sidebar" id="sidebar" aria-label="篩選與單位列表">
+        <div class="sidebar-controls">
+          <!-- Service Type Segmented Tabs -->
+          <div id="service-tabs" class="service-tabs" role="tablist" aria-label="服務類別"></div>
+
+          <!-- Keyword Search -->
+          <div class="search-wrap">
+            <span class="search-icon" aria-hidden="true">🔍</span>
+            <input
+              type="search"
+              id="search-input"
+              class="search-input"
+              placeholder="搜尋單位名稱、屋邨、街名、電話或服務對象..."
+              aria-label="搜尋單位名稱、地址、地區或電話"
+            >
+            <button type="button" id="btn-search-clear" class="search-clear" aria-label="清除搜尋" hidden>×</button>
+          </div>
+
+          <!-- District + Service Category + Sort Dropdowns -->
+          <div class="filter-grid">
+            <label class="filter-field">
+              <span class="filter-label">地區</span>
+              <select id="select-district" class="filter-select"></select>
+            </label>
+            <label class="filter-field">
+              <span class="filter-label">單位類別／對象</span>
+              <select id="select-category" class="filter-select"></select>
+            </label>
+            <label class="filter-field">
+              <span class="filter-label">排序</span>
+              <select id="select-sort" class="filter-select">
+                <option value="vacancy">當日空缺（多→少）</option>
+                <option value="distance">由近至遠（需定位）</option>
+                <option value="name">單位名稱</option>
+                <option value="district">地區</option>
+              </select>
+            </label>
+          </div>
+
+          <!-- Toggle Chips -->
+          <div class="chip-row">
+            <button type="button" id="chip-only-vacant" class="filter-chip" aria-pressed="false">
+              <span class="chip-dot"></span>只睇當日有空缺
+            </button>
+            <button type="button" id="chip-only-bookmarked" class="filter-chip" aria-pressed="false">
+              ★ 只睇已收藏
+            </button>
+            <button type="button" id="btn-reset-filters" class="reset-link" hidden>重設篩選</button>
+          </div>
+
+          <!-- KPI Summary Bar -->
+          <div class="kpi-bar" aria-label="統計摘要">
+            <div class="kpi-card">
+              <div class="kpi-val" id="kpi-units">0</div>
+              <div class="kpi-lbl">符合單位</div>
+            </div>
+            <div class="kpi-card kpi-card-green">
+              <div class="kpi-val" id="kpi-with-vac">0</div>
+              <div class="kpi-lbl">有空缺單位</div>
+            </div>
+            <div class="kpi-card kpi-card-blue">
+              <div class="kpi-val" id="kpi-vacancies">0</div>
+              <div class="kpi-lbl" id="kpi-vac-lbl">當日總空缺</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Scrollable List -->
+        <div id="unit-list" class="unit-list" role="list"></div>
+      </aside>
+
+      <!-- Right Panel: Interactive Map + Floating Controls + Detail Overlay -->
+      <section class="map-panel" id="map-panel" aria-label="互動地圖">
+        <div id="map" class="map-canvas"></div>
+
+        <!-- Region Quick-Jump & GPS Bar (Top Left of Map) -->
+        <div class="map-top-controls">
+          <div class="region-bar" role="group" aria-label="區域快速跳轉">
+            <button type="button" class="map-pill" data-region="hk_all">全港</button>
+            <button type="button" class="map-pill" data-region="island">港島</button>
+            <button type="button" class="map-pill" data-region="kowloon">九龍</button>
+            <button type="button" class="map-pill" data-region="nt_east">新界東</button>
+            <button type="button" class="map-pill" data-region="nt_west">新界西</button>
+          </div>
+          <button type="button" id="btn-locate-me" class="map-pill map-pill-locate" title="使用 GPS 定位我附近單位">
+            📍 我附近
+          </button>
+        </div>
+
+        <!-- Large Touch-Friendly Zoom Controls (Bottom Right of Map) -->
+        <div class="map-zoom-controls" role="group" aria-label="地圖縮放控制">
+          <button type="button" id="btn-zoom-in" class="zoom-btn" aria-label="放大地圖" title="放大">+</button>
+          <button type="button" id="btn-zoom-out" class="zoom-btn" aria-label="縮小地圖" title="縮小">−</button>
+          <button type="button" id="btn-zoom-reset" class="zoom-btn zoom-btn-text" aria-label="重設全港視野" title="全港視野">全港</button>
+        </div>
+
+        <!-- Map Legend (Bottom Left) -->
+        <div class="map-legend" aria-label="地圖圖例">
+          <div class="legend-items">
+            <span class="legend-item"><i class="lg-dot lg-avail"></i>有空缺（數字＝空位）</span>
+            <span class="legend-item"><i class="lg-dot lg-full"></i>已滿</span>
+            <span class="legend-item"><i class="lg-dot lg-closed"></i>休（唔開放）</span>
+          </div>
+          <div class="legend-attrib">
+            地圖底圖：香港地政總署｜名額來源：<a href="https://www.ves.swd.gov.hk/tc" target="_blank" rel="noopener noreferrer">社署 VES</a> / data.gov.hk / CSDI
+          </div>
+        </div>
+
+        <!-- Floating Detail Drawer (Desktop) / Bottom Sheet (Mobile) -->
+        <article id="detail-panel" class="detail-panel" aria-label="單位詳細資料" hidden>
+          <div class="detail-sheet-handle" aria-hidden="true"></div>
+          <div id="detail-content" class="detail-content"></div>
+        </article>
+      </section>
+    </main>
+  </div>
+
+  <!-- Application Guide Modal -->
+  <div id="guide-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="guide-modal-title" hidden>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="guide-modal-title" class="modal-title">暫託及緊急住宿申請與資料說明</h2>
+        <button type="button" id="btn-guide-close" class="modal-close" aria-label="關閉視窗">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="guide-block">
+          <h3>一、三類服務點樣分？</h3>
+          <ul>
+            <li><strong>日間暫顧服務：</strong>於日間時段（一般包括平日，部分含週末）為殘疾人士提供短暫照顧，讓照顧者處理事務或喘息。</li>
+            <li><strong>住宿暫顧服務：</strong>為有需要嘅殘疾人士提供短期住宿照顧（一般可連續預約數日至十多日），視乎宿位男女分池及空缺安排。</li>
+            <li><strong>緊急住宿服務：</strong>供突發家庭危機、照顧者入院或急症等緊急情況使用嘅臨時宿位。</li>
+          </ul>
+        </div>
+        <div class="guide-block">
+          <h3>二、點樣預約及轉介？</h3>
+          <ul>
+            <li><strong>日間／住宿暫顧：</strong>一般可直接致電心儀服務單位查詢及預約；如本身有跟進社工，亦可請社工協助聯絡。</li>
+            <li><strong>緊急住宿：</strong>一般須透過<strong>註冊社工、醫務社工或綜合家庭服務中心</strong>評估及轉介。</li>
+            <li><strong>核實資格與男女分池：</strong>部分宿舍設「男女分池」名額或特定殘疾類別／年齡限制（例如 6 歲或以上／15 歲或以上），致電查詢時請先講明服務使用者性別、年齡及需要。</li>
+          </ul>
+        </div>
+        <div class="guide-block">
+          <h3>三、「空缺點計」及準確度說明</h3>
+          <p>
+            名額取自社會福利署「暫託服務／緊急住宿空置名額查詢系統（VES）」按服務類別列出之名額，單位資料並結合政府開放數據（<code>data.gov.hk</code> / CSDI）之服務類別與服務對象核對。空缺數為當日名額減去仍佔用預約（由入院日至出院日，含出院日）；唔開放日子顯示「休（唔開放）」，唔會當作 0 空缺。
+          </p>
+          <p class="guide-note">
+            實際空缺以服務單位電話最後確認為準。建議預約前同時前往
+            <a href="https://www.ves.swd.gov.hk/tc" target="_blank" rel="noopener noreferrer">社署 VES 官方系統 ↗</a>
+            核對即時位況。
+          </p>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" id="btn-guide-ok" class="hdr-btn hdr-btn-primary">明白，返回地圖</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
