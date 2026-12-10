@@ -1,11 +1,16 @@
 (function () {
   "use strict";
 
-  const DATA = window.RESPITE_DATA;
+  let DATA = window.RESPITE_DATA;
   if (!DATA || !Array.isArray(DATA.units)) {
     document.body.innerHTML = "<p style='padding:24px;font-family:sans-serif'>無法載入 data.js 資料，請確認 data.js 與 index.html 在同一資料夾。</p>";
     return;
   }
+
+  const LIVE_DATA_URLS = [
+    "https://raw.githubusercontent.com/aushterryusa-debug/hk-respite-map/main/data.json",
+    "https://aushterryusa-debug.github.io/hk-respite-map/data.json"
+  ];
 
   const SVC_ALL = "ALL";
   const SVC_TABS = [
@@ -43,14 +48,25 @@
     }
   }
 
-  const hkTodayStr = getHkDateOffsetStr(0);
-  const hkTodayMd = hkTodayStr.slice(5);
-  const hkTomorrowMd = getHkDateOffsetStr(1).slice(5);
-  const defaultDayIdx = Array.isArray(DATA.days) ? DATA.days.indexOf(hkTodayMd) : -1;
+  let hkTodayStr = "";
+  let hkTodayMd = "";
+  let hkTomorrowMd = "";
+
+  function syncDateAnchor(preserveSelection) {
+    hkTodayStr = getHkDateOffsetStr(0);
+    hkTodayMd = hkTodayStr.slice(5);
+    hkTomorrowMd = getHkDateOffsetStr(1).slice(5);
+    if (!preserveSelection) {
+      const defaultDayIdx = Array.isArray(DATA.days) ? DATA.days.indexOf(hkTodayMd) : -1;
+      state.dayIdx = defaultDayIdx >= 0 ? defaultDayIdx : 0;
+    } else if (Array.isArray(DATA.days) && state.dayIdx >= DATA.days.length) {
+      state.dayIdx = 0;
+    }
+  }
 
   const state = {
     svc: "DRS",
-    dayIdx: defaultDayIdx >= 0 ? defaultDayIdx : 0,
+    dayIdx: 0,
     district: "全部地區",
     category: "全部類別",
     search: "",
@@ -65,10 +81,13 @@
     fontLarge: localStorage.getItem(LS_FONT_LARGE) === "1"
   };
 
+  syncDateAnchor(false);
+
   // DOM refs
   const els = {
     app: document.getElementById("app"),
     dataUpdatedLabel: document.getElementById("data-updated-label"),
+    btnRefreshData: document.getElementById("btn-refresh-data"),
     btnFontToggle: document.getElementById("btn-font-toggle"),
     btnBookmarksToggle: document.getElementById("btn-bookmarks-toggle"),
     bookmarkCount: document.getElementById("bookmark-count"),
@@ -366,14 +385,71 @@
   }
 
   function initHeaderAndStale() {
-    els.dataUpdatedLabel.textContent = `資料更新：${formatUpdated(DATA.u)} (HKT)`;
+    els.dataUpdatedLabel.textContent = `每小時自動更新｜最新：${formatUpdated(DATA.u)} (HKT)`;
     const hkToday = getHkTodayStr();
     if (DATA.t && hkToday > DATA.t) {
-      els.staleBannerText.textContent = `注意：此原型資料快照日期為 ${DATA.t}（香港今日為 ${hkToday}），名額可能有變。`;
+      els.staleBannerText.textContent = `注意：此頁面資料更新日期為 ${DATA.t}（香港今日為 ${hkToday}），請按「更新資料」或前往社署原網核實。`;
       els.staleBanner.hidden = false;
+    } else {
+      els.staleBanner.hidden = true;
     }
     applyFontScale();
     updateBookmarkHeader();
+  }
+
+  async function fetchLatestLiveData(manual = false) {
+    if (location.protocol !== "http:" && location.protocol !== "https:") {
+      if (manual) showToast("本地檔案模式，請部署後或重新執行更新腳本。");
+      return;
+    }
+    if (manual && els.btnRefreshData) {
+      els.btnRefreshData.disabled = true;
+      els.btnRefreshData.textContent = "更新中...";
+    }
+    try {
+      let fresh = null;
+      for (const baseUrl of LIVE_DATA_URLS) {
+        try {
+          const resp = await fetch(`${baseUrl}?t=${Date.now()}`, { cache: "no-store" });
+          if (!resp.ok) continue;
+          const json = await resp.json();
+          if (json && Array.isArray(json.units) && json.units.length >= 80) {
+            fresh = json;
+            break;
+          }
+        } catch {
+          // try next source
+        }
+      }
+      if (!fresh) {
+        if (manual) showToast("暫時未能連線取得最新資料，請稍後再試。");
+        return;
+      }
+      const isNewer = fresh.u && fresh.u !== DATA.u;
+      if (isNewer) {
+        const prevSelectedMd = Array.isArray(DATA.days) ? DATA.days[state.dayIdx] : null;
+        DATA = fresh;
+        syncDateAnchor(true);
+        if (prevSelectedMd && Array.isArray(DATA.days)) {
+          const keptIdx = DATA.days.indexOf(prevSelectedMd);
+          if (keptIdx >= 0) state.dayIdx = keptIdx;
+        }
+        initDropdowns();
+        els.selectDistrict.value = state.district;
+        els.selectCategory.value = state.category;
+        initHeaderAndStale();
+        updateAll();
+        showToast(`已同步社署最新資料（${formatUpdated(DATA.u).slice(11)}）`);
+      } else {
+        initHeaderAndStale();
+        if (manual) showToast(`已經係最新每小時資料（${formatUpdated(DATA.u).slice(11)}）`);
+      }
+    } finally {
+      if (manual && els.btnRefreshData) {
+        els.btnRefreshData.disabled = false;
+        els.btnRefreshData.textContent = "🔄 更新資料";
+      }
+    }
   }
 
   function applyFontScale() {
@@ -636,6 +712,11 @@
     const svcBoxesHtml = svcs.map((s) => {
       const ds = getDayState(s, state.dayIdx);
       const pool = genderPoolTag(s.cd);
+      const rawDay = s && Array.isArray(s.d) ? s.d[state.dayIdx] : null;
+      const genderRem = rawDay && rawDay[3] && typeof rawDay[3] === "object" ? rawDay[3] : null;
+      const genderRemText = genderRem && ds.status !== "closed"
+        ? `當日餘額：男 ${genderRem.M ?? 0} · 女 ${genderRem.F ?? 0}`
+        : "";
       const dayMeta = parseDayMeta(DATA.days[state.dayIdx], state.dayIdx);
       const weekCells = (s.d || []).map(([md, vac, st], idx) => {
         const wMeta = parseDayMeta(md, idx);
@@ -655,6 +736,7 @@
         <div class="svc-cap-line">
           <span>總名額 ${s.c}（${escapeHtml(formatCapDetail(s.cd))}）</span>
           ${pool ? `<span class="pill-tag ${pool.warn ? "pill-gender-warn" : ""}">${escapeHtml(pool.text)}</span>` : ""}
+          ${genderRemText ? `<span class="pill-tag pill-dist">${escapeHtml(genderRemText)}</span>` : ""}
         </div>
         <div class="week-grid" aria-label="未來七日空缺">${weekCells}</div>
       </div>`;
@@ -963,6 +1045,10 @@
     });
 
     // Header actions
+    if (els.btnRefreshData) {
+      els.btnRefreshData.addEventListener("click", () => fetchLatestLiveData(true));
+    }
+
     els.btnFontToggle.addEventListener("click", () => {
       state.fontLarge = !state.fontLarge;
       localStorage.setItem(LS_FONT_LARGE, state.fontLarge ? "1" : "0");
@@ -1002,4 +1088,7 @@
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
+
+  fetchLatestLiveData(false);
+  setInterval(() => fetchLatestLiveData(false), 15 * 60 * 1000);
 })();

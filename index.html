@@ -26,7 +26,7 @@
           <span class="scope-pill">殘疾人士服務</span>
         </div>
         <div class="meta-row">
-          <span id="data-updated-label" class="meta-text">資料更新：—</span>
+          <span id="data-updated-label" class="meta-text">每小時自動更新｜資料更新：—</span>
           <span class="meta-sep">·</span>
           <a class="official-link" href="https://www.ves.swd.gov.hk/tc" target="_blank" rel="noopener noreferrer">
             社署 VES 原網核實 ↗
@@ -34,6 +34,9 @@
         </div>
       </div>
       <div class="header-actions">
+        <button type="button" id="btn-refresh-data" class="hdr-btn" title="即時向伺服器檢查最新社署每小時資料">
+          🔄 更新資料
+        </button>
         <button type="button" id="btn-font-toggle" class="hdr-btn" aria-pressed="false" title="切換標準／特大字體">
           字體：標準
         </button>
@@ -217,9 +220,9 @@
           </ul>
         </div>
         <div class="guide-block">
-          <h3>三、「空缺點計」及準確度說明</h3>
+          <h3>三、「空缺點計」及每小時自動更新說明</h3>
           <p>
-            名額取自社會福利署「暫託服務／緊急住宿空置名額查詢系統（VES）」按服務類別列出之名額，單位資料並結合政府開放數據（<code>data.gov.hk</code> / CSDI）之服務類別與服務對象核對。空缺數為當日名額減去仍佔用預約（由入院日至出院日，含出院日）；唔開放日子顯示「休（唔開放）」，唔會當作 0 空缺。
+            本系統<strong>每小時自動從社署「暫託服務／緊急住宿空置名額查詢系統（VES）」公開介面同步更新一次</strong>，並結合政府開放數據（<code>data.gov.hk</code> / CSDI）之服務類別與對象資料。空缺數為當日名額減去仍佔用預約（由入院日至出院日，含出院日）；唔開放日子顯示「休（唔開放）」，唔會當作 0 空缺。
           </p>
           <p class="guide-note">
             實際空缺以服務單位電話最後確認為準。建議預約前同時前往

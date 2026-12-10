@@ -10,6 +10,7 @@
       ".nojekyll",
       "README.md",
       "build_data.py",
+      "update_data.py",
       "**/.*",
       "**/node_modules/**"
     ],
