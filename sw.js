@@ -1,4 +1,4 @@
-const CACHE_NAME = "hk-respite-map-v2";
+const CACHE_NAME = "hk-respite-map-v3";
 const APP_SHELL = [
   "./",
   "./index.html",

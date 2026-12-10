@@ -8,8 +8,7 @@
   }
 
   const LIVE_DATA_URLS = [
-    "https://raw.githubusercontent.com/aushterryusa-debug/hk-respite-map/main/data.json",
-    "https://aushterryusa-debug.github.io/hk-respite-map/data.json"
+    "./data.json"
   ];
 
   const SVC_ALL = "ALL";
