@@ -1,0 +1,19 @@
+{
+  "name": "香港殘疾人士暫託及緊急住宿空置名額地圖",
+  "short_name": "暫託空缺地圖",
+  "description": "香港 118 間殘疾人士日間暫顧、住宿暫顧及緊急住宿空置名額互動地圖（社署 VES / 地政總署）",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#F4F6F9",
+  "theme_color": "#0F4C81",
+  "lang": "zh-HK",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

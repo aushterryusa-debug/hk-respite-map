@@ -1,10 +1,11 @@
 # 香港殘疾人士暫託及緊急住宿空置名額互動地圖
 
-線上預覽（GitHub Pages）：https://aushterryusa-debug.github.io/hk-respite-map/
+- **Web App 正式網址（Firebase Hosting / 支援安裝成手機及桌面 App）**：https://hk-respite-map.web.app
+- **鏡像網址（GitHub Pages）**：https://aushterryusa-debug.github.io/hk-respite-map/
 
 ## 簡介
 
-本網頁為照顧者、社工及有需要家庭提供更直覺、易讀的殘疾人士暫託／緊急住宿空置名額互動地圖，涵蓋全港 118 間殘疾人士日間暫顧、住宿暫顧及緊急住宿服務單位。
+本 Web App 為照顧者、社工及有需要家庭提供更直覺、易讀的殘疾人士暫託／緊急住宿空置名額互動地圖，涵蓋全港 118 間殘疾人士日間暫顧、住宿暫顧及緊急住宿服務單位，支援 iPhone / Android「加入主畫面」及桌面瀏覽器安裝成獨立 Web App 使用。
 
 ## 主要功能
 
